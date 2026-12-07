@@ -789,6 +789,11 @@ cmd_install() {
         start_boot_script
     fi
 
+    local route_recorder
+    route_recorder="$(dirname -- "$SELF")/record-device-route.sh"
+    if [[ -f $route_recorder ]]; then
+        bash "$route_recorder" "$(target_host)" "$(target_port)" || warn "device records not updated"
+    fi
     printf '\n'
     cmd_doctor
 }
@@ -809,7 +814,9 @@ keeper_log() {
 }
 
 keeper_notify() {
-    local state="$KEEPER_LOG.state" count=0 notified=0
+    # One counter per device: keepers for several devices share one log, and a shared
+    # counter let another offline device's failures name this device after one miss.
+    local state="$KEEPER_LOG.${SERIAL//[^A-Za-z0-9._-]/_}.state" count=0 notified=0
     [[ -n $KEEPER_NOTIFY_CMD ]] || return 0
     if [[ -r $state ]]; then read -r count notified < "$state" || true; fi
     case $count:$notified in *[!0-9:]*|:*) count=0; notified=0 ;; esac
